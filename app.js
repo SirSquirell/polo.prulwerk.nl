@@ -47,7 +47,7 @@ let shown = [], last = 0, busy = false, limiet = PER_KEER, binnen = new Set(), s
 try {
   data = JSON.parse(localStorage.getItem(DATA)) || data;
   $('since').value = localStorage.getItem(DATA + 'since') || $('since').value;
-  const marge = document.querySelector('input[name="margin"][value="' + Number(localStorage.getItem(KEY + 'margin') ?? 1) + '"]');
+  const marge = document.querySelector('input[name="margin"][value="' + Number(localStorage.getItem(KEY + 'margin') ?? 50) + '"]');
   if (marge) marge.checked = true;
 } catch {}
 
@@ -143,7 +143,7 @@ function tekenPrijzen(rows) {
 }
 
 function render() {
-  const from = $('since').value.replaceAll('-', '') || '20261218';
+  const from = $('since').value.replaceAll('-', '') || '20261211';
   const marge = Number(gekozen('margin')), mode = gekozen('mode');
   const q = $('search').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
   const match = r => Math.abs(price(r) - PRIJS) <= marge;
