@@ -3,7 +3,7 @@ os.chdir(os.path.dirname(os.path.abspath(__file__)))
 import urllib.request, urllib.parse
 query = urllib.parse.urlencode({
     '$where': "merk='VOLKSWAGEN' AND handelsbenaming='ID. POLO 155KW' AND eerste_kleur='ZWART'",
-    '$select': 'kenteken,datum_eerste_tenaamstelling_in_nederland,catalogusprijs',
+    '$select': 'kenteken,datum_eerste_tenaamstelling_in_nederland,registratie_datum_goedkeuring_afschrijvingsmoment_bpm,catalogusprijs',
     '$limit': 50000
 })
 

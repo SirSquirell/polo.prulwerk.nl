@@ -1,6 +1,8 @@
 // Polo-wacht: haalt zwarte ID. Polo's 155 kW op bij de RDW en vergelijkt de prijs.
 // RDW-tekst gaat alleen via textContent de pagina in.
-const PRIJS = 35964, KEY = 'polo-monitor-1', DAG = 'datum_eerste_tenaamstelling_in_nederland', PER_KEER = 20;
+const PRIJS = 35964, KEY = 'polo-monitor-1', DAG = 'datum_eerste_tenaamstelling_in_nederland',
+  // De RDW keurt een auto goed voordat hij op naam staat. Op die datum kiezen we, anders mis je wat nog geen eigenaar heeft.
+  GOED = 'registratie_datum_goedkeuring_afschrijvingsmoment_bpm', DATA = 'polo-monitor-2', PER_KEER = 20;
 const $ = id => document.getElementById(id);
 const gekozen = naam => document.querySelector('input[name="' + naam + '"]:checked').value;
 
@@ -10,14 +12,14 @@ const TEKST = {
     code: 'nl-NL', titel: 'Polo-wacht', tabs: 'Onderdelen', taal: 'Taal', uitkomst: 'Uitkomst', context: 'Context',
     euro: n => '€ ' + n.toLocaleString('nl-NL'),
     kop: (n, ruim) => [n === 0 ? 'Nog geen' : n === 1 ? 'Eén' : String(n), (n > 1 ? ' zwarte Polo’s ' : ' zwarte Polo ') + (ruim ? 'rond' : 'met') + ' onze prijs.'],
-    sub: (prijs, marge, dag) => prijs + (marge ? ', marge ' + marge : ', exact') + ', op naam gezet vanaf ' + dag + '.',
+    sub: (prijs, marge, dag) => prijs + (marge ? ', marge ' + marge : ', exact') + ', goedgekeurd vanaf ' + dag + '.',
     subNieuw: n => ' ' + n + ' nieuw.',
-    nieuw: 'Nieuw', onbekend: 'Prijs onbekend', gelijk: 'gelijk', zoek: 'Zoek bij Pon', zoekLabel: k => 'Zoek bij Pon: ' + k,
+    nieuw: 'Nieuw', nuNaam: 'Nu op naam', goed: d => 'Goedgekeurd ' + d, naam: d => 'op naam ' + d, geenNaam: 'nog niet op naam', onbekend: 'Prijs onbekend', gelijk: 'gelijk', zoek: 'Zoek bij Pon', zoekLabel: k => 'Zoek bij Pon: ' + k,
     staaf: (dag, x, n) => dag + ': ' + x + ', waarvan ' + n + ' binnen marge',
     periode: (d, dag, n) => (d === 1 ? 'Alleen vandaag. ' : d ? 'Laatste ' + d + ' dagen. ' : 'Geen dagen in deze periode. ') + 'Totaal vanaf ' + dag + ': ' + n + '.',
     gezien: n => 'Markeer ' + n + ' als gezien', meer: n => 'Toon nog ' + n,
     leegZoek: q => 'Geen kenteken gevonden met ' + q + ' in deze selectie.',
-    leegNieuw: 'Geen nieuwe kentekens binnen deze marge.', leeg: 'Nog niets op naam gezet in deze selectie.',
+    leegNieuw: 'Geen nieuwe kentekens binnen deze marge.', leeg: 'Nog niets goedgekeurd in deze selectie.',
     bezig: 'RDW controleren…', klaar: s => 'RDW gecontroleerd, ' + s, mislukt: s => 'Controle mislukt. Stand: ' + s,
     vol: ' Opslaan mislukt.', mee: '28 december 2026, meegeleverd'
   },
@@ -25,32 +27,32 @@ const TEKST = {
     code: 'en-GB', titel: 'Polo watch', tabs: 'Sections', taal: 'Language', uitkomst: 'Result', context: 'Context',
     euro: n => '€' + n.toLocaleString('en-GB'),
     kop: (n, ruim) => [n === 0 ? 'No' : n === 1 ? 'One' : String(n), (n === 1 ? ' black Polo ' : ' black Polos ') + (ruim ? 'around' : 'at') + ' our price' + (n ? '.' : ' yet.')],
-    sub: (prijs, marge, dag) => prijs + (marge ? ', margin ' + marge : ', exact') + ', registered from ' + dag + '.',
+    sub: (prijs, marge, dag) => prijs + (marge ? ', margin ' + marge : ', exact') + ', approved from ' + dag + '.',
     subNieuw: n => ' ' + n + ' new.',
-    nieuw: 'New', onbekend: 'Price unknown', gelijk: 'equal', zoek: 'Search Pon', zoekLabel: k => 'Search Pon: ' + k,
+    nieuw: 'New', nuNaam: 'Now registered', goed: d => 'Approved ' + d, naam: d => 'registered ' + d, geenNaam: 'not registered yet', onbekend: 'Price unknown', gelijk: 'equal', zoek: 'Search Pon', zoekLabel: k => 'Search Pon: ' + k,
     staaf: (dag, x, n) => dag + ': ' + x + ', ' + n + ' within margin',
     periode: (d, dag, n) => (d === 1 ? 'Today only. ' : d ? 'Last ' + d + ' days. ' : 'No days in this period. ') + 'Total from ' + dag + ': ' + n + '.',
     gezien: n => 'Mark ' + n + ' as seen', meer: n => 'Show ' + n + ' more',
     leegZoek: q => 'No plate with ' + q + ' in this selection.',
-    leegNieuw: 'No new plates within this margin.', leeg: 'Nothing registered in this selection yet.',
+    leegNieuw: 'No new plates within this margin.', leeg: 'Nothing approved in this selection yet.',
     bezig: 'Checking RDW…', klaar: s => 'RDW checked, ' + s, mislukt: s => 'Check failed. Data from: ' + s,
     vol: ' Could not save.', mee: '28 December 2026, bundled'
   }
 };
 let taal = document.documentElement.lang === 'en' ? 'en' : 'nl', t = TEKST[taal], fase = 'bezig', vol = false;
 
-let data = {rows: seed, fresh: []};
+let data = {rows: seed, fresh: [], naam: []};
 let shown = [], last = 0, busy = false, limiet = PER_KEER, binnen = new Set(), staafDagen = '';
 
 try {
-  data = JSON.parse(localStorage.getItem(KEY)) || data;
-  $('since').value = localStorage.getItem(KEY + 'since') || $('since').value;
+  data = JSON.parse(localStorage.getItem(DATA)) || data;
+  $('since').value = localStorage.getItem(DATA + 'since') || $('since').value;
   const marge = document.querySelector('input[name="margin"][value="' + Number(localStorage.getItem(KEY + 'margin') ?? 1) + '"]');
   if (marge) marge.checked = true;
 } catch {}
 
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(data)); vol = false; }
+  try { localStorage.setItem(DATA, JSON.stringify(data)); vol = false; }
   catch { vol = true; }
 }
 
@@ -67,6 +69,7 @@ function el(tag, klasse, ...inhoud) {
 }
 const datum = (s, opties) => new Date(s.slice(0, 4) + '-' + s.slice(4, 6) + '-' + s.slice(6) + 'T12:00').toLocaleDateString(t.code, opties);
 const lang = s => datum(s, {day: 'numeric', month: 'long', year: 'numeric'});
+const peil = r => r[GOED] || r[DAG];
 const price = r => Number(r.catalogusprijs) || 0;
 const verschil = v => !v ? '' : v === PRIJS ? t.gelijk : (v > PRIJS ? '+' : '−') + ' ' + t.euro(Math.abs(v - PRIJS));
 const streepjes = k => k.replace(/^([A-Z]{3})(\d\d)([A-Z])$/, '$1-$2-$3');
@@ -75,8 +78,10 @@ function rij(r) {
   const k = streepjes(r.kenteken), v = price(r);
   const plaat = el('span', 'plaat', el('i', '', 'NL'), el('b', '', k));
   plaat.firstChild.setAttribute('aria-hidden', 'true');
-  const wanneer = el('span', 'wanneer', datum(r[DAG], {day: 'numeric', month: 'short', year: 'numeric'}));
-  if (data.fresh.includes(r.kenteken)) wanneer.append(el('span', 'pil', t.nieuw));
+  const kort = s => datum(s, {day: 'numeric', month: 'short'});
+  const wanneer = el('span', 'wanneer',
+    el('span', '', r[GOED] ? t.goed(kort(r[GOED])) + ', ' : '', el('b', r[DAG] ? '' : 'open', r[DAG] ? t.naam(kort(r[DAG])) : t.geenNaam)));
+  if (data.fresh.includes(r.kenteken)) wanneer.append(el('span', 'pil', data.naam.includes(r.kenteken) ? t.nuNaam : t.nieuw));
   const prijs = el('span', 'prijs', el('b', '', v ? t.euro(v) : t.onbekend), el('span', '', verschil(v)));
   const zoek = el('a', 'zoek', t.zoek);
   zoek.href = 'https://www.google.com/search?q=' + encodeURIComponent('site:poncenter.nl "' + k + '" OR "' + r.kenteken + '"');
@@ -113,7 +118,7 @@ function tekenDagen(rows, match, from) {
       return el('li', '', el('span', 'voorlees', ''), ...beeld);
     }));
   }
-  const perDag = dagen.map(s => rows.filter(r => r[DAG] === s));
+  const perDag = dagen.map(s => rows.filter(r => peil(r) === s));
   const top = Math.max(1, ...perDag.map(x => x.length));
   perDag.forEach((x, j) => {
     const li = $('bars').children[j], n = x.filter(match).length;
@@ -143,7 +148,7 @@ function render() {
   const q = $('search').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
   const match = r => Math.abs(price(r) - PRIJS) <= marge;
   const fresh = r => data.fresh.includes(r.kenteken);
-  const rows = data.rows.filter(r => r[DAG] >= from).sort((a, b) => b[DAG].localeCompare(a[DAG]));
+  const rows = data.rows.filter(r => peil(r) >= from).sort((a, b) => peil(b).localeCompare(peil(a)));
   const treffers = rows.filter(match);
 
   tekenKop(treffers.length, treffers.filter(fresh).length, marge, from);
@@ -168,7 +173,7 @@ function opnieuw() { limiet = PER_KEER; render(); }
 $('filters').onsubmit = e => e.preventDefault();
 $('filters').oninput = e => {
   const naam = e.target.name === 'margin' ? 'margin' : e.target.id === 'since' ? 'since' : '';
-  if (naam) try { localStorage.setItem(KEY + naam, e.target.value); } catch {}
+  if (naam) try { localStorage.setItem((naam === 'since' ? DATA : KEY) + naam, e.target.value); } catch {}
   opnieuw();
 };
 $('more').onclick = () => {
@@ -180,6 +185,7 @@ $('more').onclick = () => {
 $('seen').onclick = () => {
   const gezien = new Set(shown.map(r => r.kenteken));
   data.fresh = data.fresh.filter(k => !gezien.has(k));
+  data.naam = data.naam.filter(k => !gezien.has(k));
   save();
   tekenStand();
   $('list').querySelectorAll('.pil').forEach(p => p.classList.add('weg'));
@@ -208,7 +214,7 @@ async function load() {
     const url = new URL('https://opendata.rdw.nl/resource/m9d7-ebf2.json');
     url.search = new URLSearchParams({
       $where: "merk='VOLKSWAGEN' AND handelsbenaming='ID. POLO 155KW' AND eerste_kleur='ZWART'",
-      $select: 'kenteken,' + DAG + ',catalogusprijs',
+      $select: 'kenteken,' + DAG + ',' + GOED + ',catalogusprijs',
       $limit: 50000
     });
     let res;
@@ -217,20 +223,24 @@ async function load() {
     } else res = await haal(url);
     let rows = await res.json();
     if (!rows.length || rows.length >= 50000 || !rows.every(r => /^[A-Z0-9]{6}$/.test(r.kenteken))) throw Error();
-    rows = rows.filter(r => /^\d{8}$/.test(r[DAG]));
+    rows = rows.filter(r => /^\d{8}$/.test(peil(r)));
     if (!rows.length) throw Error();
 
-    const bekend = new Set(data.rows.map(r => r.kenteken));
-    const erbij = rows.filter(r => !bekend.has(r.kenteken));
-    const fresh = rows.map(r => r.kenteken).filter(k => !bekend.has(k) || data.fresh.includes(k));
-    data = {rows, fresh, at: Date.now()};
+    // nieuw in de lijst, of er al in en nu op naam gezet
+    const bekend = new Map(data.rows.map(r => [r.kenteken, r]));
+    const opNaam = r => bekend.has(r.kenteken) && r[DAG] && !bekend.get(r.kenteken)[DAG];
+    const erbij = rows.filter(r => !bekend.has(r.kenteken) || opNaam(r));
+    const erbijK = new Set(erbij.map(r => r.kenteken));
+    const fresh = rows.map(r => r.kenteken).filter(k => erbijK.has(k) || data.fresh.includes(k));
+    const naam = rows.filter(r => opNaam(r) || data.naam.includes(r.kenteken)).map(r => r.kenteken);
+    data = {rows, fresh, naam, at: Date.now()};
     fase = 'klaar';
     save();
     tekenStand();
     binnen = new Set(erbij.map(r => r.kenteken));
     render();
     const from = $('since').value.replaceAll('-', ''), marge = Number(gekozen('margin'));
-    if (erbij.some(r => r[DAG] >= from && Math.abs(price(r) - PRIJS) <= marge)) $('grogg').classList.add('hop');
+    if (erbij.some(r => peil(r) >= from && Math.abs(price(r) - PRIJS) <= marge)) $('grogg').classList.add('hop');
   } catch {
     fase = 'mislukt';
     tekenStand();
